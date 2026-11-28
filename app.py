@@ -29,8 +29,9 @@ replicate_model = replicate.models.get("stability-ai/stable-diffusion")
 
 
 def preprocess_df(df):
+    df["prompts_without_keywords"] = df.prompt
     for k in df.keyword.unique():
-        df["prompts_without_keywords"] = df.prompt.apply(lambda x: x.replace(k, ""))
+        df["prompts_without_keywords"] = df["prompts_without_keywords"].apply(lambda x: x.replace(k, ""))
     return df
 
 
@@ -95,7 +96,7 @@ def make_and_grade_variations(df, input_prompt, num_options=3):
     #return_dict = {"prompts": list_of_gens, "probs": probs}
     return_dict = {"prompts": [x[0] for x in filtered_prompts], "probs": [x[1] for x in filtered_prompts]}
     return_df = pd.DataFrame(return_dict)
-    return_df.sort_values(by=["probs"], ascending=False).reset_index(drop=True)
+    return_df = return_df.sort_values(by=["probs"], ascending=False).reset_index(drop=True)
     # st.write(return_df)
     st.session_state.output = list(return_df.prompts)[:10]
 
@@ -160,7 +161,7 @@ df = preprocess_df(df)
 input = st.text_area('Enter your prospective prompt here', height=100, value="")
 if input != "":
     st.session_state.previous_prompts = st.session_state.previous_prompts + [input]
-    button_click = st.button('Generate Variations', on_click=make_and_grade_variations(df, input_prompt=input))
+    button_click = st.button('Generate Variations', on_click=make_and_grade_variations, kwargs={"df": df, "input_prompt": input})
     st.header("We think you are trying to make art in the following style...")
     predicted_class = classify_prompts(df, [input]).classifications[0].prediction
     st.subheader(predicted_class + KNOWN_ART_STYLES[predicted_class])
@@ -182,5 +183,5 @@ with tab3:
     st.write(st.session_state.previous_prompts)
 
 with tab4:
-    if st.session_state.image != "":
+    if st.session_state.image != []:
         st.image(st.session_state.image)
